@@ -15,6 +15,7 @@ struct ltask_config {
 	int queue_sending;
 	int max_service;
 	int external_queue;
+	int dispatch_on_mainthread_wait;
 	char crashlog[128];
 };
 

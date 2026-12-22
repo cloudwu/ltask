@@ -1193,6 +1193,18 @@ mainthread_service_back(struct ltask *task, service_id id) {
 	}
 }
 
+static void
+mainthread_dispatch(struct ltask *task) {
+	if (atomic_int_load(&task->mt.srv))
+		return;
+	if (queue_length(task->external_message) == 0)
+		return;
+	if (!acquire_scheduler_mainthread(task)) {
+		schedule_dispatch(task);
+		release_scheduler_mainthread(task);
+	}
+}
+
 static int
 lmainthread_wait(lua_State *L) {
 	struct ltask *task = (struct ltask *)get_ptr(L, "LTASK_GLOBAL");
@@ -1201,6 +1213,9 @@ lmainthread_wait(lua_State *L) {
 		return luaL_error(L, "mainthread in use");
 	struct service_pool * P = task->services;
 	int inf = !lua_toboolean(L, 1);
+	// external_send doesn't wake up workers
+	if (inf && task->external_message && task->config->dispatch_on_mainthread_wait == 1)
+		mainthread_dispatch(task);
 	int finish = 0;
 	do {
 		if (sem_wait(&mt->ev, inf)) {
